@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tea estate survey</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101611;color:#eaf0e9;--muted:#9eada1;--panel:#18211a;--border:#2c3a2e;--gold:#f7ce72}
+*{box-sizing:border-box}
+body{margin:0;padding:26px clamp(18px,4vw,66px) 50px}
+main{max-width:1500px;margin:auto}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:23px}
+h1{font-size:clamp(27px,4vw,45px);margin:0;line-height:1.08;letter-spacing:-.035em}
+p{margin:0;color:var(--muted);line-height:1.5}
+header p{margin-top:8px}
+#state{white-space:nowrap;font-size:.875rem;padding:7px 12px;border:1px solid var(--border);border-radius:30px}
+#state[data-live="true"]{color:#addcaa}
+.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:start}
+section{background:var(--panel);border:1px solid var(--border);border-radius:13px;overflow:hidden}
+.section-heading{padding:15px 17px;display:flex;align-items:center;justify-content:space-between;gap:9px}
+h2{font-size:1.06rem;margin:0;letter-spacing:-.01em}
+.section-heading span{color:var(--muted);font-size:.8rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:0 10px 10px}
+figure{margin:0;min-width:0;background:#111911;border-radius:7px;overflow:hidden}
+img{width:100%;display:block;object-fit:contain}
+.grid img{aspect-ratio:4/3}
+figcaption{padding:6px 9px;font-size:.81rem;color:#d6e2d7}
+.stitched{padding:0 10px}
+.stitched img{min-height:130px;background:#111911;border-radius:7px}
+.details{padding:12px 15px 16px}
+#measurement{color:var(--gold);font-weight:650;font-size:.94rem}
+.links{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
+a{color:#e8f0e8;border:1px solid #415140;text-decoration:none;padding:6px 9px;border-radius:6px;font-size:.79rem}
+a:hover,a:focus-visible{background:#2a3e2d;outline:1px solid #91b88e}
+a[aria-disabled="true"]{pointer-events:none;opacity:.52}
+@media(max-width:950px){.layout{grid-template-columns:1fr}}
+@media(max-width:540px){header{align-items:flex-start;flex-direction:column}.grid{gap:5px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Tea estate survey</h1><p>Gazebo · four drone cameras</p></div>
+  <span id="state" role="status">Connecting</span>
+</header>
+<div class="layout">
+<section aria-labelledby="stitch-heading">
+  <div class="section-heading"><h2 id="stitch-heading">Stitched reconstruction</h2><span>North up</span></div>
+  <div class="stitched"><img src="/stream/stitched" alt="Live mosaic of the four camera feeds with the detected patch outlined in gold"></div>
+  <div class="details">
+    <p id="measurement">Waiting for synchronized frames</p>
+    <div class="links">
+      <a id="clip" href="/api/stitched-patch.mp4" aria-disabled="true" download>Download MP4</a>
+      <a id="bundle" href="/api/tea-estate-ai-inputs.zip" aria-disabled="true" download>Download AI input ZIP</a>
+      <a href="/api/twin.json" download>Twin JSON</a>
+      <a href="/api/orthomosaic.png" download>Clean mosaic</a>
+      <a href="/api/patch-mask.png" download>Patch mask</a>
+    </div>
+  </div>
+</section>
+<section aria-labelledby="feeds-heading">
+  <div class="section-heading"><h2 id="feeds-heading">Live drone feeds</h2><span>Simulated RGB</span></div>
+  <div class="grid">
+    <figure><img src="/stream/northwest" alt="Northwest drone video feed"><figcaption>Northwest</figcaption></figure>
+    <figure><img src="/stream/northeast" alt="Northeast drone video feed"><figcaption>Northeast</figcaption></figure>
+    <figure><img src="/stream/southwest" alt="Southwest drone video feed"><figcaption>Southwest</figcaption></figure>
+    <figure><img src="/stream/southeast" alt="Southeast drone video feed"><figcaption>Southeast</figcaption></figure>
+  </div>
+</section>
+</div>
+</main>
+<script>
+const state = document.querySelector("#state");
+const measurement = document.querySelector("#measurement");
+const clip = document.querySelector("#clip");
+const bundle = document.querySelector("#bundle");
+async function refresh() {
+  try {
+    const response = await fetch("/status");
+    const readings = await response.json();
+    const channels = Object.entries(readings).filter(([key, item]) => key !== "stitched" && item.age_s < 5);
+    state.textContent = channels.length + "/4 feeds live";
+    state.dataset.live = channels.length === 4;
+    const latest = await fetch("/api/twin.json");
+    if (latest.ok) {
+      const data = await latest.json();
+      const patch = data.patch;
+      measurement.textContent = patch.status === "confirmed"
+        ? (patch.area_m2 / 10000).toFixed(2) + " ha confirmed · " + patch.supporting_views + " views agree"
+        : "No patch confirmed in this frame set";
+    }
+    for (const link of [clip, bundle]) {
+      if (link.getAttribute("aria-disabled") === "true") {
+        const probe = await fetch(link.href, {method:"HEAD"});
+        if (probe.ok) link.removeAttribute("aria-disabled");
+      }
+    }
+  } catch {
+    state.textContent = "Disconnected";
+    state.dataset.live = false;
+  }
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

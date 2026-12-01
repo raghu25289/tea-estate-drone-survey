@@ -1,0 +1,12 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+/survey/
+/healthy-control/
+/.run/
+/digital-twin/capture
+/digital-twin/*.json
+/digital-twin/*.png
+/digital-twin/*.mp4
+/digital-twin/*.zip
